@@ -1,0 +1,30 @@
+name: mirror download
+# Copies the installer that hakulmus.co.il currently serves into a GitHub Release
+# (the upload runs on GitHub's side; nothing big is uploaded from the publishing PC).
+on:
+  workflow_dispatch:
+    inputs:
+      version: {description: "version, e.g. 1.2.36", required: true}
+      sha256:  {description: "sha256 of the zip (must match)", required: true}
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: download from the site
+        run: |
+          curl -fsSL --retry 5 -o "kulmus-${{ inputs.version }}.zip" https://hakulmus.co.il/download/kulmus.zip
+          echo "${{ inputs.sha256 }}  kulmus-${{ inputs.version }}.zip" | sha256sum -c -
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${{ inputs.version }}"; f="kulmus-${{ inputs.version }}.zip"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$f" -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --draft=false
+          else
+            gh release create "$tag" "$f" -R "$GITHUB_REPOSITORY" --title "קולמוס ${{ inputs.version }}" \
+              --notes "חבילת ההתקנה של קולמוס. ההורדה דרך https://hakulmus.co.il/download"
+          fi
